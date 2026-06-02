@@ -295,11 +295,11 @@ public class MovieAnalyticsService {
     // -------- FILTERS --------
     private boolean applyFilters(Row r, AnalyticsRequest f) {
 
-        if (f.getBudgetMin() != null && r.budget < f.getBudgetMin()) return false;
-        if (f.getBudgetMax() != null && r.budget > f.getBudgetMax()) return false;
+        if (f.getBudgetMin() != null && f.getBudgetMin() > 0 && r.budget < f.getBudgetMin()) return false;
+        if (f.getBudgetMax() != null && f.getBudgetMax() > 0 && r.budget > f.getBudgetMax()) return false;
 
-        if (f.getRevenueMin() != null && r.revenue < f.getRevenueMin()) return false;
-        if (f.getRevenueMax() != null && r.revenue > f.getRevenueMax()) return false;
+        if (f.getRevenueMin() != null && f.getRevenueMin() > 0 && r.revenue < f.getRevenueMin()) return false;
+        if (f.getRevenueMax() != null && f.getRevenueMax() > 0 && r.revenue > f.getRevenueMax()) return false;
 
         if (f.getRatingMin() != null && r.rating < f.getRatingMin()) return false;
         if (f.getRatingMax() != null && r.rating > f.getRatingMax()) return false;
@@ -316,9 +316,9 @@ public class MovieAnalyticsService {
         Row row = new Row();
         row.year = ((Number) r[1]).intValue();
         row.month = r[2] != null ? ((Number) r[2]).intValue() : null;
-        row.budget = ((Number) r[3]).doubleValue();
-        row.revenue = ((Number) r[4]).doubleValue();
-        row.rating = ((Number) r[5]).doubleValue();
+        row.budget = r[3] != null ? ((Number) r[3]).doubleValue() : 0.0;
+        row.revenue = r[4] != null ? ((Number) r[4]).doubleValue() : 0.0;
+        row.rating = r[5] != null ? ((Number) r[5]).doubleValue() : 0.0;
         row.genre = (String) r[6];
         return row;
     }

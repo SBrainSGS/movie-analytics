@@ -60,9 +60,10 @@ public class TvSeriesAnalyticsService {
 
     public GenreRatingDto getMostPopularGenre(Integer year) {
         Double globalAverage = seasonRepository.getGlobalAverageRating();
-        return seasonRepository.getMostPopularGenre(year, MINIMUM_VOTES, globalAverage)
+        return seasonRepository.getMostPopularGenreRaw(year, MINIMUM_VOTES, globalAverage)
                 .stream()
                 .findFirst()
+                .map(GenreRatingDto::new)
                 .orElse(null);
     }
 
@@ -140,8 +141,8 @@ public class TvSeriesAnalyticsService {
     }
 
     private boolean applyFilters(Row r, AnalyticsRequest f) {
-        if (f.getRatingMin() != null && r.rating < f.getRatingMin()) return false;
-        if (f.getRatingMax() != null && r.rating > f.getRatingMax()) return false;
+        if (f.getRatingMin() != null && f.getRatingMin() > 0 && r.rating < f.getRatingMin()) return false;
+        if (f.getRatingMax() != null && f.getRatingMax() > 0 && r.rating > f.getRatingMax()) return false;
         if (f.getGenres() != null && !f.getGenres().isEmpty()) {
             if (!f.getGenres().contains(r.genre)) return false;
         }
@@ -152,7 +153,7 @@ public class TvSeriesAnalyticsService {
         Row row = new Row();
         row.year = ((Number) r[1]).intValue();
         row.month = r[2] != null ? ((Number) r[2]).intValue() : null;
-        row.rating = ((Number) r[3]).doubleValue();
+        row.rating = r[3] != null ? ((Number) r[3]).doubleValue() : 0.0;
         row.genre = (String) r[4];
         return row;
     }

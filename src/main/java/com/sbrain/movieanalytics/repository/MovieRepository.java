@@ -12,24 +12,23 @@ import java.util.List;
 public interface MovieRepository extends JpaRepository<Movie, Integer> {
 
     @Query(value = """
-    WITH yearly AS (
-        SELECT
-            EXTRACT(YEAR FROM m.release_date)::int AS year,
-            COUNT(*)::double precision AS total
-        FROM movies m
-        GROUP BY EXTRACT(YEAR FROM m.release_date)
+    WITH target AS (
+        SELECT COALESCE(:year, EXTRACT(YEAR FROM MAX(release_date))::int) AS yr
+        FROM movies
     ),
-    latest AS (
-        SELECT * FROM yearly ORDER BY year DESC LIMIT 1
+    curr AS (
+        SELECT COUNT(*)::double precision AS total
+        FROM movies m, target t
+        WHERE EXTRACT(YEAR FROM m.release_date) = t.yr
     ),
     prev AS (
-        SELECT * FROM yearly ORDER BY year DESC OFFSET 1 LIMIT 1
+        SELECT COUNT(*)::double precision AS total
+        FROM movies m, target t
+        WHERE EXTRACT(YEAR FROM m.release_date) = t.yr - 1
     )
-    SELECT
-        l.total,
-        (l.total - COALESCE(p.total, 0)) AS difference
-    FROM latest l
-    LEFT JOIN prev p ON true
+    SELECT curr.total, (curr.total - COALESCE(prev.total, 0)) AS difference
+    FROM curr
+    LEFT JOIN prev ON true
 """, nativeQuery = true)
     List<Object[]> getMovieCountByYear(@Param("year") Integer year);
 
@@ -96,7 +95,7 @@ public interface MovieRepository extends JpaRepository<Movie, Integer> {
             )
             /
             (r.imdbVoteCount + :minimumVotes)
-        ) ASC
+        ) DESC
     """)
     List<GenreRatingDto> getMostPopularGenre(
             @Param("year") Integer year,

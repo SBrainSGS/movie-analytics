@@ -1,6 +1,5 @@
 package com.sbrain.movieanalytics.repository;
 
-import com.sbrain.movieanalytics.dto.getters.GenreRatingDto;
 import com.sbrain.movieanalytics.dto.getters.YearRatingDto;
 import com.sbrain.movieanalytics.model.Season;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,24 +12,23 @@ import java.util.List;
 public interface SeasonRepository extends JpaRepository<Season, Long> {
 
     @Query(value = """
-    WITH yearly AS (
-        SELECT
-            EXTRACT(YEAR FROM s.release_date)::int AS year,
-            COUNT(*)::double precision AS total
-        FROM seasons s
-        GROUP BY EXTRACT(YEAR FROM s.release_date)
+    WITH target AS (
+        SELECT COALESCE(:year, EXTRACT(YEAR FROM MAX(release_date))::int) AS yr
+        FROM seasons
     ),
-    latest AS (
-        SELECT * FROM yearly ORDER BY year DESC LIMIT 1
+    curr AS (
+        SELECT COUNT(*)::double precision AS total
+        FROM seasons s, target t
+        WHERE EXTRACT(YEAR FROM s.release_date) = t.yr
     ),
     prev AS (
-        SELECT * FROM yearly ORDER BY year DESC OFFSET 1 LIMIT 1
+        SELECT COUNT(*)::double precision AS total
+        FROM seasons s, target t
+        WHERE EXTRACT(YEAR FROM s.release_date) = t.yr - 1
     )
-    SELECT
-        l.total,
-        (l.total - COALESCE(p.total, 0)) AS difference
-    FROM latest l
-    LEFT JOIN prev p ON true
+    SELECT curr.total, (curr.total - COALESCE(prev.total, 0)) AS difference
+    FROM curr
+    LEFT JOIN prev ON true
 """, nativeQuery = true)
     List<Object[]> getSeasonCountByYear(@Param("year") Integer year);
 
@@ -69,39 +67,35 @@ public interface SeasonRepository extends JpaRepository<Season, Long> {
             @Param("globalAverage") Double globalAverage
     );
 
-    @Query("""
-        SELECT g.name, COUNT(s)
-        FROM Season s
-        JOIN s.tvSeries tv
-        JOIN tv.genres g
-        WHERE YEAR(s.releaseDate) = :year
+    @Query(value = """
+        SELECT g.name, COUNT(s.id)
+        FROM seasons s
+        JOIN tv_series tv ON tv.id = s.tv_series_id
+        JOIN tv_series_genres tsg ON tsg.tv_series_id = tv.id
+        JOIN genres g ON g.tmdb_id = tsg.genre_id
+        WHERE EXTRACT(YEAR FROM s.release_date) = :year
         GROUP BY g.name
-    """)
+    """, nativeQuery = true)
     List<Object[]> getGenreDistribution(@Param("year") Integer year);
 
-    @Query("""
-        SELECT new com.sbrain.movieanalytics.dto.getters.GenreRatingDto(
-            g.name
-        )
-        FROM Season s
-        JOIN s.tvSeries tv
-        JOIN s.rating r
-        JOIN tv.genres g
-        WHERE (:year IS NULL OR YEAR(s.releaseDate) = :year)
+    @Query(value = """
+        SELECT g.name
+        FROM seasons s
+        JOIN tv_series tv ON tv.id = s.tv_series_id
+        JOIN tv_series_genres tsg ON tsg.tv_series_id = tv.id
+        JOIN genres g ON g.tmdb_id = tsg.genre_id
+        JOIN ratings r ON r.id = s.rating_id
+        WHERE (:year IS NULL OR EXTRACT(YEAR FROM s.release_date) = :year)
           AND r.imdb IS NOT NULL
-          AND r.imdbVoteCount IS NOT NULL
+          AND r.imdb_vote_count IS NOT NULL
         GROUP BY g.name
         ORDER BY AVG(
-            (
-                (r.imdbVoteCount * r.imdb)
-                +
-                (:minimumVotes * :globalAverage)
-            )
-            /
-            (r.imdbVoteCount + :minimumVotes)
-        ) ASC
-    """)
-    List<GenreRatingDto> getMostPopularGenre(
+            (r.imdb_vote_count * r.imdb + :minimumVotes * :globalAverage)
+            / (r.imdb_vote_count + :minimumVotes)
+        ) DESC
+        LIMIT 1
+    """, nativeQuery = true)
+    List<String> getMostPopularGenreRaw(
             @Param("year") Integer year,
             @Param("minimumVotes") Integer minimumVotes,
             @Param("globalAverage") Double globalAverage

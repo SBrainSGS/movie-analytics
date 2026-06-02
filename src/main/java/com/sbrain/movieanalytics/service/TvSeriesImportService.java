@@ -2,6 +2,7 @@ package com.sbrain.movieanalytics.service;
 
 import com.sbrain.movieanalytics.dto.response.SeasonDto;
 import com.sbrain.movieanalytics.dto.response.SeriesDto;
+import com.sbrain.movieanalytics.model.Genre;
 import com.sbrain.movieanalytics.model.Rating;
 import com.sbrain.movieanalytics.model.Season;
 import com.sbrain.movieanalytics.model.TvSeries;
@@ -56,7 +57,19 @@ public class TvSeriesImportService {
 
         series.setRating(rating);
 
-        // 📺 Seasons
+        // Genres
+        if (dto.getGenre_ids() != null) {
+            List<Genre> genres = dto.getGenre_ids().stream()
+                    .map(id -> {
+                        Genre g = new Genre();
+                        g.setTmdbId(id.longValue());
+                        return g;
+                    })
+                    .toList();
+            series.setGenres(genres);
+        }
+
+        // Seasons
         List<Season> seasons = dto.getSeasons().stream()
                 .map(seasonDto -> mapSeason(seasonDto, series))
                 .toList();
